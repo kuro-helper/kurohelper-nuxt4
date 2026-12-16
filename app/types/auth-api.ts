@@ -1,5 +1,10 @@
 import type { ApiResponse } from '~/types/user-api';
 
+export type LoginBody = {
+  userName: string;
+  password: string;
+};
+
 export type AuthUser = {
   id: number;
   userName: string;
