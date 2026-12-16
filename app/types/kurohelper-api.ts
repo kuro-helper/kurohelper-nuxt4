@@ -1,3 +1,12 @@
+export type LocalErogsGame = {
+  id: number;
+  name: string;
+  image: string;
+  category: string;
+  brandId: number;
+  brandName: string;
+};
+
 export type GameItem = {
   id: number;
   erogsId: number | null;
