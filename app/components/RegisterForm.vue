@@ -73,12 +73,11 @@
 </template>
 
 <script setup lang="ts">
+import type { ApiResponse, RegisterBody, RegisterData } from '~/types/user-api';
 import { lookupRegisterInvite, setRegisterSubmitInfo } from '~/utils/register';
 
 type LookupState =
   { status: 'loading' } | { status: 'not-found' } | { status: 'ready'; discordId: string };
-
-type ApiRes = { message: string; data: unknown };
 
 const ACCT_RE = /^[A-Za-z0-9_]+$/;
 const PWD_RE = /^[A-Za-z0-9]+$/;
@@ -188,17 +187,18 @@ const handleCredentialSubmit = async () => {
     return;
   }
   try {
+    const body: RegisterBody = {
+      registerId: props.invitationId.trim(),
+      userName: v.payload.userName,
+      password: v.payload.password,
+    };
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        registerId: props.invitationId.trim(),
-        userName: v.payload.userName,
-        password: v.payload.password,
-      }),
+      body: JSON.stringify(body),
     });
-    const json = (await res.json()) as ApiRes;
+    const json = (await res.json()) as ApiResponse<RegisterData | null>;
     const did = lookupState.value.status === 'ready' ? lookupState.value.discordId : '';
 
     if (!res.ok) {

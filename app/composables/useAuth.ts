@@ -1,4 +1,4 @@
-import type { AuthUser, LoginApiResponse, MeApiResponse } from '~/types/auth-api';
+import type { AuthUser, LoginApiResponse, LoginBody, MeApiResponse } from '~/types/auth-api';
 import type { FetchErrorLike } from '~/types/user-api';
 
 export const useAuth = () => {
@@ -21,9 +21,10 @@ export const useAuth = () => {
   };
 
   const login = async (userName: string, password: string) => {
+    const body: LoginBody = { userName, password };
     const res = await $fetch<LoginApiResponse>('/api/auth/login', {
       method: 'POST',
-      body: { userName, password },
+      body,
     });
     const u = res.data?.user;
     if (!u?.userName) {

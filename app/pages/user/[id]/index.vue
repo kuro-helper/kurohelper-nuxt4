@@ -848,15 +848,13 @@ const emptyGameEditForm = (): UpdateUserGameBody => ({
   blackListMark: false,
   startDate: null,
   finishedDate: null,
+  rating: null,
+  comment: '',
 });
 
 const emptyGameCreateForm = (): CreateUserGameForm => ({
   gameErogsId: null,
-  status: USER_GAME_STATUS.NONE,
-  wishListMark: false,
-  blackListMark: false,
-  startDate: null,
-  finishedDate: null,
+  ...emptyGameEditForm(),
 });
 
 const gameEditForm = reactive<UpdateUserGameBody>(emptyGameEditForm());
@@ -1094,6 +1092,8 @@ const onGameCreateSubmit = async () => {
     blackListMark: gameCreateForm.blackListMark,
     startDate: toUserGameDatePayload(gameCreateForm.startDate),
     finishedDate: toUserGameDatePayload(gameCreateForm.finishedDate),
+    rating: gameCreateForm.rating,
+    comment: gameCreateForm.comment,
   };
 
   gameCreateSubmitting.value = true;
@@ -1119,6 +1119,8 @@ function fillGameEditForm(ug: UserGameDto) {
   gameEditForm.blackListMark = ug.blackListMark;
   gameEditForm.startDate = toUserGameDatePayload(ug.startDate);
   gameEditForm.finishedDate = toUserGameDatePayload(ug.finishedDate);
+  gameEditForm.rating = ug.rating;
+  gameEditForm.comment = ug.comment;
 }
 
 function showGameEditSnackbar(text: string, color: 'success' | 'info' | 'error' = 'info') {
@@ -1244,6 +1246,8 @@ const onGameEditSubmit = async () => {
     blackListMark: gameEditForm.blackListMark,
     startDate: toUserGameDatePayload(gameEditForm.startDate),
     finishedDate: toUserGameDatePayload(gameEditForm.finishedDate),
+    rating: gameEditForm.rating,
+    comment: gameEditForm.comment,
   };
 
   gameEditSubmitting.value = true;

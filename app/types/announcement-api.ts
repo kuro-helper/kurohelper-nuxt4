@@ -6,9 +6,9 @@ export type AnnouncementItem = {
   title: string;
   content: string;
   /** 網頁板小 icon（MDI 名稱，如 mdi-bullhorn） */
-  icon?: string | null;
-  thumbnail?: string | null;
-  image?: string | null;
+  icon?: string;
+  thumbnail?: string;
+  image?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -17,9 +17,9 @@ export type CreateAnnouncementBody = {
   category: string;
   title: string;
   content: string;
-  icon?: string | null;
-  thumbnail?: string | null;
-  image?: string | null;
+  icon: string | null;
+  thumbnail: string | null;
+  image: string | null;
 };
 
 export type AnnouncementListResponse = ApiResponse<AnnouncementItem[]>;

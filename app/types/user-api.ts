@@ -38,8 +38,8 @@ export type FinishedUserGame = {
   userId: number;
   nickName?: string;
   gameErogsId: number;
-  startDate?: string | null;
-  finishedDate?: string | null;
+  startDate?: string;
+  finishedDate?: string;
   gameErogs?: UserGameErogsDto;
 };
 
@@ -49,8 +49,10 @@ export type UserGameDto = {
   status: number;
   wishListMark: boolean;
   blackListMark: boolean;
-  startDate?: string | null;
-  finishedDate?: string | null;
+  rating: number | null;
+  comment: string;
+  startDate?: string;
+  finishedDate?: string;
   createdAt: string;
   updatedAt: string;
   gameErogs?: UserGameErogsDto;
@@ -87,6 +89,8 @@ export type UpdateUserGameBody = {
   blackListMark: boolean;
   startDate: string | null;
   finishedDate: string | null;
+  rating: number | null;
+  comment: string;
 };
 
 export type CreateUserGameBody = UpdateUserGameBody & {
@@ -110,6 +114,17 @@ export type FetchErrorLike = {
   statusMessage?: string;
   message?: string;
   data?: ApiErrorResponse | FetchErrorData;
+};
+
+export type RegisterBody = {
+  registerId: string;
+  userName: string;
+  password: string;
+};
+
+export type RegisterData = {
+  discordId: string;
+  userName: string;
 };
 
 export type RegisterLookupData = {
