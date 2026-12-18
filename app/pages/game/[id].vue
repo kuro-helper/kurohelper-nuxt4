@@ -1,41 +1,56 @@
 <template>
   <v-container max-width="md" class="py-8 px-4">
-    <div class="mb-4">
+    <div class="d-flex flex-wrap align-center justify-space-between ga-2 mb-4">
       <v-btn variant="text" class="text-none px-0" prepend-icon="mdi-arrow-left" :to="backTo">
         {{ backLabel }}
       </v-btn>
+      <v-btn
+        color="primary"
+        variant="tonal"
+        prepend-icon="mdi-magnify"
+        :loading="liveLoading"
+        :disabled="pending || liveLoading"
+        @click="lookup"
+      >
+        即時查詢
+      </v-btn>
     </div>
 
+    <v-alert v-if="liveError" type="warning" variant="tonal" class="mb-4">
+      {{ liveError }}
+    </v-alert>
+
     <v-sheet
-      v-if="pending"
+      v-if="!game && pending"
       rounded="xl"
       border
       color="surface-variant"
       class="game-state pa-10 text-center"
     >
       <v-progress-circular indeterminate color="primary" size="48" class="mb-4" />
-      <p class="text-body-1 font-weight-medium mb-1">正在查詢批評空間…</p>
+      <p class="text-body-1 font-weight-medium mb-1">正在載入站內遊戲資料…</p>
       <p class="text-body-2 text-medium-emphasis mb-0">遊戲 ID {{ idParam }}</p>
     </v-sheet>
 
     <LoadErrorState
-      v-else-if="failed"
+      v-else-if="!game && failed"
       :message="errorMessage"
       detail="無法載入遊戲資料，請稍後再試。"
       @retry="refresh()"
     />
 
     <v-sheet
-      v-else-if="!game"
+      v-else-if="!summary"
       rounded="xl"
       border
       color="surface-variant"
       class="game-state pa-8 text-center"
     >
       <v-icon size="48" color="medium-emphasis" class="mb-4">mdi-gamepad-variant-outline</v-icon>
-      <p class="text-body-1 font-weight-medium mb-2">找不到遊戲</p>
-      <p class="text-body-2 text-medium-emphasis mb-4">ID {{ idParam }} 在批評空間沒有對應資料。</p>
-      <v-btn color="primary" variant="tonal" :to="backTo">返回</v-btn>
+      <p class="text-body-1 font-weight-medium mb-2">遊戲 ID {{ idParam }}</p>
+      <p class="text-body-2 text-medium-emphasis mb-0">
+        目前沒有站內資料，可按「即時查詢」向批評空間查詢。
+      </p>
     </v-sheet>
 
     <v-card v-else variant="outlined" class="rounded-xl overflow-hidden game-detail-card">
@@ -44,7 +59,7 @@
           <div class="game-detail-cover">
             <v-img
               :src="coverUrl"
-              :alt="game.name"
+              :alt="summary.name"
               width="220"
               height="140"
               class="game-detail-cover__img"
@@ -62,7 +77,7 @@
 
           <div class="game-detail-summary">
             <div class="d-flex flex-wrap align-center ga-2 mb-3">
-              <v-chip size="small" variant="tonal" label>ID {{ game.id }}</v-chip>
+              <v-chip size="small" variant="tonal" label>ID {{ summary.id }}</v-chip>
               <v-chip
                 size="small"
                 color="source"
@@ -74,37 +89,37 @@
               </v-chip>
             </div>
 
-            <h1 class="game-detail-title font-weight-bold">{{ game.name || '—' }}</h1>
+            <h1 class="game-detail-title font-weight-bold">{{ summary.name || '—' }}</h1>
             <p v-if="rankLabel" class="text-subtitle-2 mt-2 mb-0" :class="rankClass">
               {{ rankLabel }}
             </p>
 
             <div class="d-flex flex-wrap ga-2 mt-4">
               <v-chip
-                v-if="game.brandName"
+                v-if="summary.brandName"
                 label
                 color="primary"
                 variant="tonal"
-                :to="game.brandId ? `/brand/${game.brandId}` : undefined"
+                :to="summary.brandId ? `/brand/${summary.brandId}` : undefined"
               >
-                品牌：{{ game.brandName }}
+                品牌：{{ summary.brandName }}
               </v-chip>
-              <v-chip v-if="game.sellDay" label variant="tonal">發售日：{{ game.sellDay }}</v-chip>
+              <v-chip v-if="game?.sellDay" label variant="tonal">發售日：{{ game.sellDay }}</v-chip>
               <v-chip
-                v-if="game.model"
+                v-if="summary.model"
                 label
                 variant="tonal"
-                :color="erogsGameCategoryChipColor(game.model)"
+                :color="erogsGameCategoryChipColor(summary.model)"
               >
-                {{ game.model }}
+                {{ summary.model }}
               </v-chip>
             </div>
           </div>
         </div>
 
-        <v-divider class="mb-6" />
+        <v-divider v-if="game" class="mb-6" />
 
-        <div class="game-stats mb-6">
+        <div v-if="game" class="game-stats mb-6">
           <div class="game-stat">
             <div class="text-caption text-medium-emphasis">批評空間分數</div>
             <div class="text-subtitle-1 font-weight-bold">{{ displayValue(game.median) }}</div>
@@ -173,7 +188,7 @@
           </div>
         </div>
 
-        <div v-if="game.shoukai" class="mb-6">
+        <div v-if="game?.shoukai" class="mb-6">
           <div class="text-subtitle-2 mb-2">遊戲簡介</div>
           <p class="text-body-1 text-medium-emphasis game-shoukai mb-0">{{ game.shoukai }}</p>
         </div>
@@ -202,6 +217,7 @@
 import { erogsGameCategoryChipColor } from '~/utils/erogsGameCategory';
 import { apiErrorUserMessage, logApiError } from '~/utils/apiError';
 import type { ErogsOfficialGame } from '~/types/erogs-api';
+import type { LocalErogsGame } from '~/types/kurohelper-api';
 import type { ApiResponse, FetchErrorLike } from '~/types/user-api';
 
 definePageMeta({ middleware: 'auth' });
@@ -232,35 +248,84 @@ const backTo = computed(() =>
 );
 const backLabel = computed(() => (brandFromQuery.value ? '返回品牌' : '返回查詢'));
 
-const emptyResponse = (): ApiResponse<ErogsOfficialGame | null> => ({
-  message: '',
-  data: null,
-});
-
-const gameFetchUrl = computed(
-  (): string => `/api/erogs/game/${encodeURIComponent(idParam.value || '0')}`,
-);
-
 const {
   data: response,
   pending,
   error,
   status,
   refresh,
-} = useFetch<ApiResponse<ErogsOfficialGame | null>, FetchErrorLike>(gameFetchUrl, {
-  default: emptyResponse,
-});
+} = useFetch<ApiResponse<LocalErogsGame>, FetchErrorLike>(
+  () => `/api/kurohelper/game/${encodeURIComponent(idParam.value)}`,
+  { getCachedData: () => undefined, retry: 0 },
+);
+
+const notFound = computed(() => (error.value?.statusCode ?? error.value?.status) === 404);
 
 watch(error, (err) => {
-  if (err) logApiError(err);
+  if (err && !notFound.value) logApiError(err);
 });
 
-const failed = computed(() => status.value === 'error');
+const failed = computed(() => status.value === 'error' && !notFound.value);
 const errorMessage = computed(() =>
   error.value ? apiErrorUserMessage(error.value) : '請稍後再試。',
 );
 
-const game = computed(() => response.value?.data ?? null);
+const localGame = computed(() => response.value?.data);
+const game = shallowRef<ErogsOfficialGame | null>(null);
+const liveLoading = ref(false);
+const liveError = ref('');
+let liveRequestId = 0;
+
+watch(idParam, () => {
+  liveRequestId++;
+  game.value = null;
+  liveLoading.value = false;
+  liveError.value = '';
+});
+
+async function lookup() {
+  if (liveLoading.value) return;
+  const requestId = ++liveRequestId;
+  liveLoading.value = true;
+  liveError.value = '';
+  try {
+    const { data } = await $fetch<ApiResponse<ErogsOfficialGame | null>>(
+      `/api/erogs/game/${encodeURIComponent(idParam.value)}`,
+      { retry: 0 },
+    );
+    if (requestId !== liveRequestId) return;
+    if (data) game.value = data;
+    else liveError.value = '批評空間查無此遊戲。';
+  } catch (err) {
+    if (requestId !== liveRequestId) return;
+    const { statusCode, status } = err as FetchErrorLike;
+    switch (statusCode ?? status) {
+      case 404:
+        liveError.value = '批評空間查無此遊戲。';
+        break;
+      case 429:
+        liveError.value = '批評空間查詢過於頻繁，請稍後再試。';
+        break;
+      default:
+        liveError.value = '即時查詢失敗，請稍後再試。';
+    }
+  } finally {
+    if (requestId === liveRequestId) liveLoading.value = false;
+  }
+}
+
+const summary = computed(() => {
+  const local = localGame.value;
+  const live = game.value;
+  if (!local && !live) return null;
+  return {
+    id: live?.id ?? local?.id,
+    name: live?.name || local?.name || '',
+    brandId: live?.brandId || local?.brandId,
+    brandName: live?.brandName || local?.brandName,
+    model: live?.model || local?.category,
+  };
+});
 
 function displayValue(value: string | null | undefined) {
   const text = value?.trim() ?? '';
@@ -275,9 +340,12 @@ function makeDmmImageUrl(dmm: string) {
 }
 
 const coverUrl = computed(() => {
-  if (!game.value) return PLACEHOLDER_IMAGE_URL;
-  const dmm = makeDmmImageUrl(game.value.dmm);
-  return game.value.image?.trim() || dmm || PLACEHOLDER_IMAGE_URL;
+  return (
+    game.value?.image?.trim() ||
+    makeDmmImageUrl(game.value?.dmm ?? '') ||
+    localGame.value?.image?.trim() ||
+    PLACEHOLDER_IMAGE_URL
+  );
 });
 
 const ageLabel = computed(() => {
