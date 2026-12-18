@@ -501,13 +501,19 @@
               :error-messages="gameCreateDateRangeError"
             />
 
+            <v-textarea
+              v-model="gameCreateForm.comment"
+              v-bind="gameCommentFieldProps"
+              :error-messages="gameCommentError(gameCreateForm.comment)"
+            />
+
             <v-btn
               color="primary"
               type="submit"
               size="large"
               class="text-none align-self-end mt-2"
               :loading="gameCreateSubmitting"
-              :disabled="gameCreateSubmitting || !!gameCreateDateRangeError"
+              :disabled="gameCreateSubmitting || !!gameCreateError"
             >
               確定建立
             </v-btn>
@@ -598,6 +604,12 @@
               :error-messages="gameEditDateRangeError"
             />
 
+            <v-textarea
+              v-model="gameEditForm.comment"
+              v-bind="gameCommentFieldProps"
+              :error-messages="gameCommentError(gameEditForm.comment)"
+            />
+
             <v-divider />
 
             <div class="d-flex flex-wrap ga-2 text-caption text-medium-emphasis">
@@ -611,7 +623,7 @@
               size="large"
               class="text-none align-self-end mt-2"
               :loading="gameEditSubmitting"
-              :disabled="gameEditSubmitting || gameDeleteSubmitting || !!gameEditDateRangeError"
+              :disabled="gameEditSubmitting || gameDeleteSubmitting || !!gameEditError"
             >
               確定更新
             </v-btn>
@@ -760,6 +772,12 @@ import { authErrorMessage } from '~/composables/useAuth';
 import { apiErrorUserMessage, logApiError } from '~/utils/apiError';
 import { erogsGameCategoryChipColor } from '~/utils/erogsGameCategory';
 import { unwrapErogsAutocompleteItem } from '~/utils/erogsGameAutocompleteItem';
+import {
+  GAME_COMMENT_LIMIT,
+  gameCommentError,
+  gameCommentLength,
+  gameCommentPayload,
+} from '~/utils/gameComment';
 import {
   USER_GAME_STATUS,
   USER_GAME_STATUS_LABELS,
@@ -960,6 +978,23 @@ const gameCreateDateRangeError = computed(() =>
   dateRangeError(gameCreateForm.startDate, gameCreateForm.finishedDate),
 );
 
+const gameCommentFieldProps = {
+  label: '短評論（選填）',
+  rows: 3,
+  hint: '公開顯示於遊戲頁，沿用遊戲紀錄的隱私設定。留空可清除。',
+  persistentHint: true,
+  counter: GAME_COMMENT_LIMIT,
+  counterValue: gameCommentLength,
+  persistentCounter: true,
+};
+
+const gameEditError = computed(
+  () => gameEditDateRangeError.value || gameCommentError(gameEditForm.comment),
+);
+const gameCreateError = computed(
+  () => gameCreateDateRangeError.value || gameCommentError(gameCreateForm.comment),
+);
+
 const gamePage = ref(0);
 const display = useDisplay();
 
@@ -1075,8 +1110,8 @@ function closeGameCreateModal() {
 }
 
 const onGameCreateSubmit = async () => {
-  if (gameCreateDateRangeError.value) {
-    showGameEditSnackbar(gameCreateDateRangeError.value, 'error');
+  if (gameCreateError.value) {
+    showGameEditSnackbar(gameCreateError.value, 'error');
     return;
   }
   const selectedGame = gameCreateSelectedGame.value;
@@ -1093,7 +1128,7 @@ const onGameCreateSubmit = async () => {
     startDate: toUserGameDatePayload(gameCreateForm.startDate),
     finishedDate: toUserGameDatePayload(gameCreateForm.finishedDate),
     rating: gameCreateForm.rating,
-    comment: gameCreateForm.comment,
+    comment: gameCommentPayload(gameCreateForm.comment),
   };
 
   gameCreateSubmitting.value = true;
@@ -1235,8 +1270,8 @@ async function onGameBackupSubmit() {
 const onGameEditSubmit = async () => {
   const game = tableEditGame.value;
   if (!game) return;
-  if (gameEditDateRangeError.value) {
-    showGameEditSnackbar(gameEditDateRangeError.value, 'error');
+  if (gameEditError.value) {
+    showGameEditSnackbar(gameEditError.value, 'error');
     return;
   }
 
@@ -1247,7 +1282,7 @@ const onGameEditSubmit = async () => {
     startDate: toUserGameDatePayload(gameEditForm.startDate),
     finishedDate: toUserGameDatePayload(gameEditForm.finishedDate),
     rating: gameEditForm.rating,
-    comment: gameEditForm.comment,
+    comment: gameCommentPayload(gameEditForm.comment),
   };
 
   gameEditSubmitting.value = true;
