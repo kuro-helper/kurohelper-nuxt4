@@ -672,6 +672,8 @@
             <v-text-field
               v-model="gameBackupForm.imageUrl"
               label="圖片 URL"
+              placeholder="https://..."
+              :error-messages="gameBackupImageError"
               hide-details="auto"
               autocomplete="off"
             />
@@ -679,7 +681,7 @@
             <div>
               <div class="text-caption text-medium-emphasis mb-2">預覽</div>
               <v-img
-                :src="gameBackupForm.imageUrl.trim() || PLACEHOLDER_IMAGE_URL"
+                :src="gameBackupPreview"
                 max-height="280"
                 contain
                 rounded="lg"
@@ -710,7 +712,7 @@
               size="large"
               class="text-none align-self-end"
               :loading="gameBackupSubmitting"
-              :disabled="gameBackupSubmitting"
+              :disabled="gameBackupSubmitting || !!gameBackupImageError"
             >
               儲存備選圖
             </v-btn>
@@ -770,6 +772,7 @@
 <script setup lang="ts">
 import { authErrorMessage } from '~/composables/useAuth';
 import { apiErrorUserMessage, logApiError } from '~/utils/apiError';
+import { imageUrlError } from '~/utils/avatarUrl';
 import { erogsGameCategoryChipColor } from '~/utils/erogsGameCategory';
 import { unwrapErogsAutocompleteItem } from '~/utils/erogsGameAutocompleteItem';
 import {
@@ -855,6 +858,11 @@ const emptyGameBackupForm = (): GameBackupForm => ({
 });
 
 const gameBackupForm = reactive<GameBackupForm>(emptyGameBackupForm());
+const gameBackupImageError = computed(() => imageUrlError(gameBackupForm.imageUrl));
+const gameBackupPreview = computed(() => {
+  if (gameBackupImageError.value) return PLACEHOLDER_IMAGE_URL;
+  return gameBackupForm.imageUrl.trim() || PLACEHOLDER_IMAGE_URL;
+});
 
 type CreateUserGameForm = UpdateUserGameBody & {
   gameErogsId: number | null;
@@ -1232,7 +1240,7 @@ async function onPlaceholderCoverClick() {
 }
 
 async function onGameBackupSubmit() {
-  if (!gameBackupForm.id || gameBackupSubmitting.value) return;
+  if (!gameBackupForm.id || gameBackupSubmitting.value || gameBackupImageError.value) return;
 
   gameBackupSubmitting.value = true;
   try {

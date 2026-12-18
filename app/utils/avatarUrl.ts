@@ -1,19 +1,18 @@
-const HTTP_URL_RE = /^https?:\/\//i;
+const IMAGE_URL_ERROR = '請輸入以 https:// 開頭的有效圖片網址';
 
-export const isAvatarUrlFormatValid = (url: string): boolean => {
+export const imageUrlError = (url: string): string => {
   const trimmed = url.trim();
-  if (!trimmed) return true;
-  if (!HTTP_URL_RE.test(trimmed)) return false;
+  if (!trimmed) return '';
+  if (!/^https:\/\/[^/?#\\\s]/i.test(trimmed)) return IMAGE_URL_ERROR;
   try {
-    new URL(trimmed);
-    return true;
+    return new URL(trimmed).hostname ? '' : IMAGE_URL_ERROR;
   } catch {
-    return false;
+    return IMAGE_URL_ERROR;
   }
 };
 
 /** 以 Image 載入確認 URL 可取得圖片資源（瀏覽器端，受 CORS／防盜連影響）。 */
-export const probeAvatarImageUrl = (url: string, timeoutMs = 10_000): Promise<void> =>
+const probeAvatarImageUrl = (url: string, timeoutMs = 10_000): Promise<void> =>
   new Promise((resolve, reject) => {
     const img = new Image();
     let settled = false;
@@ -36,9 +35,8 @@ export const probeAvatarImageUrl = (url: string, timeoutMs = 10_000): Promise<vo
 export const validateAvatarUrlReachable = async (url: string): Promise<string | null> => {
   const trimmed = url.trim();
   if (!trimmed) return null;
-  if (!isAvatarUrlFormatValid(trimmed)) {
-    return '大頭照 URL 格式不正確（需以 http:// 或 https:// 開頭）';
-  }
+  const error = imageUrlError(trimmed);
+  if (error) return error;
   try {
     await probeAvatarImageUrl(trimmed);
     return null;

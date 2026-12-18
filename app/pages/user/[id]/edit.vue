@@ -46,6 +46,7 @@
           v-model="form.avatar"
           label="大頭照 URL"
           placeholder="https://..."
+          :error-messages="avatarError"
           hide-details="auto"
         />
 
@@ -91,7 +92,7 @@
           size="large"
           class="text-none align-self-end"
           :loading="submitting"
-          :disabled="submitting"
+          :disabled="submitting || !!avatarError"
         >
           確定更新
         </v-btn>
@@ -105,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { validateAvatarUrlReachable } from '~/utils/avatarUrl';
+import { imageUrlError, validateAvatarUrlReachable } from '~/utils/avatarUrl';
 import { apiErrorUserMessage, logApiError } from '~/utils/apiError';
 import { authErrorMessage } from '~/composables/useAuth';
 import type {
@@ -197,7 +198,11 @@ watch(
   { immediate: true },
 );
 
-const displayAvatar = computed(() => form.avatar.trim());
+const avatarChanged = computed(
+  () => form.avatar.trim() !== (profileResponse.value?.data.user.avatar?.trim() ?? ''),
+);
+const avatarError = computed(() => (avatarChanged.value ? imageUrlError(form.avatar) : ''));
+const displayAvatar = computed(() => (imageUrlError(form.avatar) ? '' : form.avatar.trim()));
 
 const initials = computed(() => {
   const n = profileResponse.value?.data.user.nickName?.trim() || '';
@@ -221,9 +226,9 @@ const onSubmit = async () => {
 
   submitting.value = true;
   try {
-    const avatarError = await validateAvatarUrlReachable(avatar);
-    if (avatarError) {
-      showSnackbar(avatarError, 'error');
+    const error = avatarChanged.value ? await validateAvatarUrlReachable(avatar) : null;
+    if (error) {
+      showSnackbar(error, 'error');
       return;
     }
 
