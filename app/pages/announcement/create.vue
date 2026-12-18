@@ -58,6 +58,7 @@
         <v-text-field
           v-model="form.thumbnail"
           label="Discord 側邊小圖 URL（選填）"
+          :error-messages="thumbnailError"
           placeholder="https://..."
           hide-details="auto"
           :disabled="submitting"
@@ -66,6 +67,7 @@
         <v-text-field
           v-model="form.image"
           label="Discord／詳細大圖 URL（選填）"
+          :error-messages="imageError"
           placeholder="https://..."
           hide-details="auto"
           :disabled="submitting"
@@ -105,6 +107,7 @@
 
 <script setup lang="ts">
 import { authErrorMessage } from '~/composables/useAuth';
+import { imageUrlError } from '~/utils/avatarUrl';
 import type { CreateAnnouncementBody, CreateAnnouncementResponse } from '~/types/announcement-api';
 import { isUserRoleStaff } from '~/utils/userRole';
 
@@ -161,11 +164,15 @@ const submitError = ref('');
 const snackbar = ref(false);
 const snackbarText = ref('公告已建立');
 
+const thumbnailError = computed(() => imageUrlError(form.thumbnail));
+const imageError = computed(() => imageUrlError(form.image));
 const canSubmit = computed(
   () =>
     form.category.trim().length > 0 &&
     form.title.trim().length > 0 &&
-    form.content.trim().length > 0,
+    form.content.trim().length > 0 &&
+    !thumbnailError.value &&
+    !imageError.value,
 );
 
 function optionalField(value: string): string | null {
