@@ -179,6 +179,7 @@ const navItems = computed(() => [
   { to: '/', label: '首頁', icon: 'mdi-home-outline' },
   { to: '/search', label: '查詢', icon: 'mdi-magnify', disabled: !isLoggedIn.value },
   { to: '/user', label: '使用者', icon: 'mdi-account-outline' },
+  { to: '/article', label: '心得', icon: 'mdi-text-box-outline' },
   { to: '/announcement', label: '公告', icon: 'mdi-bullhorn-outline' },
   { to: '/register', label: '註冊', icon: 'mdi-account-plus-outline' },
 ]);
