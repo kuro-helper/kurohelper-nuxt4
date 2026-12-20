@@ -211,7 +211,10 @@
       </v-card-text>
     </v-card>
 
-    <GameComments v-if="summary?.id" :game-erogs-id="summary.id" class="mt-6" />
+    <template v-if="summary?.id">
+      <GameComments :game-erogs-id="summary.id" class="mt-6" />
+      <GameArticles :game-erogs-id="summary.id" class="mt-6" />
+    </template>
   </v-container>
 </template>
 
