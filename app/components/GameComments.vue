@@ -25,6 +25,7 @@
               <NuxtLink :to="`/user/${item.userId}`" class="text-primary font-weight-bold">
                 {{ item.user.nickName || `使用者 #${item.userId}` }}
               </NuxtLink>
+              <GameRatingChip :rating="item.rating" />
               <time class="text-caption text-medium-emphasis" :datetime="item.updatedAt">
                 更新於 {{ new Date(item.updatedAt).toLocaleString('zh-TW', dateOptions) }}
               </time>
