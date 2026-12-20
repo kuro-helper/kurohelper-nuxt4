@@ -258,6 +258,7 @@
                                 >
                                   {{ userGameStatusLabel(ug.status) }}
                                 </v-chip>
+                                <GameRatingChip :rating="ug.rating" />
                                 <v-chip
                                   v-if="ug.wishListMark"
                                   size="small"
@@ -326,7 +327,7 @@
                       <tr>
                         <th class="text-start">遊戲名稱</th>
                         <th class="text-start">狀態</th>
-                        <th v-for="col in tableDateSortColumns" :key="col.key" class="text-start">
+                        <th v-for="col in tableSortColumns" :key="col.key" class="text-start">
                           <button
                             type="button"
                             class="game-table-sort-btn"
@@ -375,6 +376,10 @@
                             {{ userGameStatusLabel(ug.status) }}
                           </v-chip>
                         </td>
+                        <td class="text-no-wrap">
+                          <GameRatingChip v-if="ug.rating != null" :rating="ug.rating" />
+                          <span v-else class="text-medium-emphasis">—</span>
+                        </td>
                         <td class="text-caption">{{ formatUserGameDate(ug.startDate) }}</td>
                         <td class="text-caption">{{ formatUserGameDate(ug.finishedDate) }}</td>
                         <td class="text-caption text-medium-emphasis">
@@ -394,11 +399,15 @@
       </v-card-text>
     </v-card>
 
-    <v-dialog v-model="gameCreateModalOpen" max-width="520" opacity="0.58" scroll-strategy="block">
+    <v-dialog v-model="gameCreateModalOpen" max-width="560" opacity="0.58" scrollable>
       <v-card rounded="xl" variant="flat" color="surface" class="game-edit-dialog-card">
-        <v-card-title class="text-h6">建立遊戲紀錄</v-card-title>
-        <v-card-text>
-          <form class="d-flex flex-column ga-4" @submit.prevent="onGameCreateSubmit">
+        <v-card-title class="text-h6 px-6 pt-4">建立遊戲紀錄</v-card-title>
+        <v-card-text class="game-form-body py-3">
+          <form
+            id="game-create-form"
+            class="d-flex flex-column ga-3"
+            @submit.prevent="onGameCreateSubmit"
+          >
             <v-autocomplete
               ref="gameCreateAutocompleteRef"
               v-model="gameCreateSelectedGame"
@@ -461,25 +470,31 @@
               </template>
             </v-autocomplete>
 
-            <v-select
-              v-model="gameCreateForm.status"
-              label="狀態"
-              :items="USER_GAME_STATUS_OPTIONS"
-              item-title="label"
-              item-value="value"
-              hide-details="auto"
-            />
-
-            <div class="d-flex flex-column ga-2">
+            <div class="game-form-row game-form-options">
+              <v-select
+                v-model="gameCreateForm.status"
+                label="狀態"
+                :items="USER_GAME_STATUS_OPTIONS"
+                item-title="label"
+                item-value="value"
+                hide-details="auto"
+              />
               <v-switch
                 v-model="gameCreateForm.wishListMark"
+                class="mt-1"
                 label="願望清單"
                 color="primary"
                 hide-details
                 density="compact"
               />
+              <v-text-field
+                v-model="gameCreateForm.rating"
+                v-bind="gameRatingFieldProps"
+                :error-messages="gameCreateRating.error"
+              />
               <v-switch
                 v-model="gameCreateForm.blackListMark"
+                class="mt-1"
                 label="黑名單"
                 color="primary"
                 hide-details
@@ -487,102 +502,113 @@
               />
             </div>
 
-            <v-date-input
-              v-model="gameCreateDates.startDate"
-              label="開始時間"
-              clearable
-              hide-details="auto"
-            />
-            <v-date-input
-              v-model="gameCreateDates.finishedDate"
-              label="結束時間"
-              clearable
-              hide-details="auto"
-              :error-messages="gameCreateDateRangeError"
-            />
+            <div class="game-form-row">
+              <v-date-input
+                v-model="gameCreateDates.startDate"
+                label="開始時間"
+                prepend-icon=""
+                clearable
+                hide-details="auto"
+              />
+              <v-date-input
+                v-model="gameCreateDates.finishedDate"
+                label="結束時間"
+                prepend-icon=""
+                clearable
+                hide-details="auto"
+                :error-messages="gameCreateDateRangeError"
+              />
+            </div>
 
             <v-textarea
               v-model="gameCreateForm.comment"
               v-bind="gameCommentFieldProps"
               :error-messages="gameCommentError(gameCreateForm.comment)"
             />
-
-            <v-btn
-              color="primary"
-              type="submit"
-              size="large"
-              class="text-none align-self-end mt-2"
-              :loading="gameCreateSubmitting"
-              :disabled="gameCreateSubmitting || !!gameCreateError"
-            >
-              確定建立
-            </v-btn>
           </form>
         </v-card-text>
-        <v-card-actions>
+        <v-card-actions class="px-4 pb-4">
           <v-spacer />
           <v-btn variant="text" class="text-none" @click="gameCreateModalOpen = false">關閉</v-btn>
+          <v-btn
+            form="game-create-form"
+            color="primary"
+            variant="flat"
+            type="submit"
+            :loading="gameCreateSubmitting"
+            :disabled="gameCreateSubmitting || !!gameCreateError"
+          >
+            確定建立
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="gameEditModalOpen" max-width="520" opacity="0.58" scroll-strategy="block">
+    <v-dialog v-model="gameEditModalOpen" max-width="560" opacity="0.58" scrollable>
       <v-card rounded="xl" variant="flat" color="surface" class="game-edit-dialog-card">
-        <v-card-title class="text-h6">修改遊戲紀錄</v-card-title>
-        <v-card-text v-if="tableEditGame">
-          <form class="d-flex flex-column ga-4" @submit.prevent="onGameEditSubmit">
-            <div>
-              <div class="text-caption text-medium-emphasis mb-2">遊戲</div>
-              <div class="d-flex align-center ga-3 min-w-0">
-                <v-img
-                  :src="gameImage(tableEditGame)"
-                  width="72"
-                  height="72"
-                  cover
-                  rounded="lg"
-                  :class="[
-                    'flex-shrink-0 game-edit-cover',
-                    canEditGameCover(tableEditGame) ? 'game-edit-cover--clickable' : '',
-                  ]"
-                  :role="canEditGameCover(tableEditGame) ? 'button' : undefined"
-                  :tabindex="canEditGameCover(tableEditGame) ? 0 : undefined"
-                  :title="canEditGameCover(tableEditGame) ? '點擊以編輯備選圖' : undefined"
-                  @click.stop="onPlaceholderCoverClick"
-                >
-                  <template #placeholder>
-                    <div class="fill-height game-img-placeholder" />
-                  </template>
-                </v-img>
-                <div class="d-flex flex-column ga-2 min-w-0 flex-grow-1">
-                  <span class="text-body-1 font-weight-medium game-edit-title">{{
-                    gameTitle(tableEditGame)
-                  }}</span>
-                  <v-chip size="small" variant="tonal" color="info" label class="align-self-start">
-                    ID：{{ tableEditGame.gameErogsId }}
-                  </v-chip>
-                </div>
+        <v-card-title class="text-h6 px-6 pt-4">修改遊戲紀錄</v-card-title>
+        <v-card-text v-if="tableEditGame" class="game-form-body py-3">
+          <form
+            id="game-edit-form"
+            class="d-flex flex-column ga-3"
+            @submit.prevent="onGameEditSubmit"
+          >
+            <div class="d-flex align-center ga-3 min-w-0">
+              <v-img
+                :src="gameImage(tableEditGame)"
+                width="88"
+                max-width="88"
+                height="56"
+                cover
+                rounded="lg"
+                :class="[
+                  'flex-shrink-0 game-edit-cover',
+                  canEditGameCover(tableEditGame) ? 'game-edit-cover--clickable' : '',
+                ]"
+                :role="canEditGameCover(tableEditGame) ? 'button' : undefined"
+                :tabindex="canEditGameCover(tableEditGame) ? 0 : undefined"
+                :title="canEditGameCover(tableEditGame) ? '點擊以編輯備選圖' : undefined"
+                @click.stop="onPlaceholderCoverClick"
+              >
+                <template #placeholder>
+                  <div class="fill-height game-img-placeholder" />
+                </template>
+              </v-img>
+              <div class="d-flex flex-column ga-2 min-w-0 flex-grow-1">
+                <span class="text-body-1 font-weight-medium game-edit-title">{{
+                  gameTitle(tableEditGame)
+                }}</span>
+                <v-chip size="small" variant="tonal" color="info" label class="align-self-start">
+                  ID：{{ tableEditGame.gameErogsId }}
+                </v-chip>
               </div>
             </div>
 
-            <v-select
-              v-model="gameEditForm.status"
-              label="狀態"
-              :items="USER_GAME_STATUS_OPTIONS"
-              item-title="label"
-              item-value="value"
-              hide-details="auto"
-            />
-
-            <div class="d-flex flex-column ga-2">
+            <div class="game-form-row game-form-options">
+              <v-select
+                v-model="gameEditForm.status"
+                label="狀態"
+                :items="USER_GAME_STATUS_OPTIONS"
+                item-title="label"
+                item-value="value"
+                hide-details="auto"
+              />
               <v-switch
                 v-model="gameEditForm.wishListMark"
+                class="mt-1"
                 label="願望清單"
                 color="primary"
                 hide-details
                 density="compact"
               />
+              <v-text-field
+                v-model="gameEditForm.rating"
+                v-bind="gameRatingFieldProps"
+                :error-messages="gameEditRating.error"
+              />
               <v-switch
                 v-model="gameEditForm.blackListMark"
+                class="mt-1"
                 label="黑名單"
                 color="primary"
                 hide-details
@@ -590,19 +616,23 @@
               />
             </div>
 
-            <v-date-input
-              v-model="gameEditDates.startDate"
-              label="開始時間"
-              clearable
-              hide-details="auto"
-            />
-            <v-date-input
-              v-model="gameEditDates.finishedDate"
-              label="結束時間"
-              clearable
-              hide-details="auto"
-              :error-messages="gameEditDateRangeError"
-            />
+            <div class="game-form-row">
+              <v-date-input
+                v-model="gameEditDates.startDate"
+                label="開始時間"
+                prepend-icon=""
+                clearable
+                hide-details="auto"
+              />
+              <v-date-input
+                v-model="gameEditDates.finishedDate"
+                label="結束時間"
+                prepend-icon=""
+                clearable
+                hide-details="auto"
+                :error-messages="gameEditDateRangeError"
+              />
+            </div>
 
             <v-textarea
               v-model="gameEditForm.comment"
@@ -616,20 +646,9 @@
               <span>建立：{{ formatLocalDate(tableEditGame.createdAt) }}</span>
               <span>更新：{{ formatLocalDate(tableEditGame.updatedAt) }}</span>
             </div>
-
-            <v-btn
-              color="primary"
-              type="submit"
-              size="large"
-              class="text-none align-self-end mt-2"
-              :loading="gameEditSubmitting"
-              :disabled="gameEditSubmitting || gameDeleteSubmitting || !!gameEditError"
-            >
-              確定更新
-            </v-btn>
           </form>
         </v-card-text>
-        <v-card-actions>
+        <v-card-actions class="px-4 pb-4">
           <v-btn
             icon="mdi-delete-outline"
             variant="text"
@@ -646,6 +665,16 @@
             @click.stop="closeGameEditModal"
           >
             關閉
+          </v-btn>
+          <v-btn
+            form="game-edit-form"
+            color="primary"
+            variant="flat"
+            type="submit"
+            :loading="gameEditSubmitting"
+            :disabled="gameEditSubmitting || gameDeleteSubmitting || !!gameEditError"
+          >
+            確定更新
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -781,6 +810,7 @@ import {
   gameCommentLength,
   gameCommentPayload,
 } from '~/utils/gameComment';
+import { parseGameRating } from '~/utils/gameRating';
 import {
   USER_GAME_STATUS,
   USER_GAME_STATUS_LABELS,
@@ -809,10 +839,11 @@ const gameOf = unwrapErogsAutocompleteItem;
 const PLACEHOLDER_IMAGE_URL = 'https://cdn.kurohelper.com/docs/neneGIF.gif';
 
 type GameViewMode = 'card' | 'table';
-type TableSortKey = 'startDate' | 'finishedDate' | 'createdAt' | 'updatedAt';
+type TableSortKey = 'rating' | 'startDate' | 'finishedDate' | 'createdAt' | 'updatedAt';
 type TableSortDir = 'asc' | 'desc';
 
-const tableDateSortColumns: { key: TableSortKey; label: string }[] = [
+const tableSortColumns: { key: TableSortKey; label: string }[] = [
+  { key: 'rating', label: '評分' },
   { key: 'startDate', label: '開始時間' },
   { key: 'finishedDate', label: '結束時間' },
   { key: 'createdAt', label: '建立' },
@@ -864,11 +895,15 @@ const gameBackupPreview = computed(() => {
   return gameBackupForm.imageUrl.trim() || PLACEHOLDER_IMAGE_URL;
 });
 
-type CreateUserGameForm = UpdateUserGameBody & {
+type EditUserGameForm = Omit<UpdateUserGameBody, 'rating'> & {
+  rating: string | null;
+};
+
+type CreateUserGameForm = EditUserGameForm & {
   gameErogsId: number | null;
 };
 
-const emptyGameEditForm = (): UpdateUserGameBody => ({
+const emptyGameEditForm = (): EditUserGameForm => ({
   status: USER_GAME_STATUS.NONE,
   wishListMark: false,
   blackListMark: false,
@@ -883,7 +918,7 @@ const emptyGameCreateForm = (): CreateUserGameForm => ({
   ...emptyGameEditForm(),
 });
 
-const gameEditForm = reactive<UpdateUserGameBody>(emptyGameEditForm());
+const gameEditForm = reactive<EditUserGameForm>(emptyGameEditForm());
 const gameCreateForm = reactive<CreateUserGameForm>(emptyGameCreateForm());
 const gameCreateSelectedGame = ref<ErogsGameAutocompleteItem | null>(null);
 const gameAutocompleteSearch = ref('');
@@ -986,10 +1021,22 @@ const gameCreateDateRangeError = computed(() =>
   dateRangeError(gameCreateForm.startDate, gameCreateForm.finishedDate),
 );
 
+const gameRatingFieldProps = {
+  label: '評分（選填）',
+  inputmode: 'decimal',
+  suffix: '分',
+  clearable: true,
+  hint: '0～100 分，最多一位小數',
+  persistentHint: true,
+} as const;
+
+const gameCreateRating = computed(() => parseGameRating(gameCreateForm.rating));
+const gameEditRating = computed(() => parseGameRating(gameEditForm.rating));
+
 const gameCommentFieldProps = {
   label: '短評論（選填）',
   rows: 3,
-  hint: '公開顯示於遊戲頁，沿用遊戲紀錄的隱私設定。留空可清除。',
+  hint: '顯示於遊戲頁，沿用遊戲紀錄的隱私設定。',
   persistentHint: true,
   counter: GAME_COMMENT_LIMIT,
   counterValue: gameCommentLength,
@@ -997,10 +1044,16 @@ const gameCommentFieldProps = {
 };
 
 const gameEditError = computed(
-  () => gameEditDateRangeError.value || gameCommentError(gameEditForm.comment),
+  () =>
+    gameEditDateRangeError.value ||
+    gameEditRating.value.error ||
+    gameCommentError(gameEditForm.comment),
 );
 const gameCreateError = computed(
-  () => gameCreateDateRangeError.value || gameCommentError(gameCreateForm.comment),
+  () =>
+    gameCreateDateRangeError.value ||
+    gameCreateRating.value.error ||
+    gameCommentError(gameCreateForm.comment),
 );
 
 const gamePage = ref(0);
@@ -1135,7 +1188,7 @@ const onGameCreateSubmit = async () => {
     blackListMark: gameCreateForm.blackListMark,
     startDate: toUserGameDatePayload(gameCreateForm.startDate),
     finishedDate: toUserGameDatePayload(gameCreateForm.finishedDate),
-    rating: gameCreateForm.rating,
+    rating: gameCreateRating.value.score,
     comment: gameCommentPayload(gameCreateForm.comment),
   };
 
@@ -1162,7 +1215,7 @@ function fillGameEditForm(ug: UserGameDto) {
   gameEditForm.blackListMark = ug.blackListMark;
   gameEditForm.startDate = toUserGameDatePayload(ug.startDate);
   gameEditForm.finishedDate = toUserGameDatePayload(ug.finishedDate);
-  gameEditForm.rating = ug.rating;
+  gameEditForm.rating = ug.rating?.toString() ?? null;
   gameEditForm.comment = ug.comment;
 }
 
@@ -1289,7 +1342,7 @@ const onGameEditSubmit = async () => {
     blackListMark: gameEditForm.blackListMark,
     startDate: toUserGameDatePayload(gameEditForm.startDate),
     finishedDate: toUserGameDatePayload(gameEditForm.finishedDate),
-    rating: gameEditForm.rating,
+    rating: gameEditRating.value.score,
     comment: gameCommentPayload(gameEditForm.comment),
   };
 
@@ -1425,8 +1478,10 @@ function parseSortTime(input?: string | null): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
-function getTableSortTime(ug: UserGameDto, key: TableSortKey): number | null {
+function getTableSortValue(ug: UserGameDto, key: TableSortKey): number | null {
   switch (key) {
+    case 'rating':
+      return ug.rating;
     case 'startDate':
       return parseSortTime(ug.startDate);
     case 'finishedDate':
@@ -1445,8 +1500,8 @@ const tableUserGames = computed(() => {
 
   const dir = tableSortDir.value;
   return [...games].sort((a, b) => {
-    const ta = getTableSortTime(a, key);
-    const tb = getTableSortTime(b, key);
+    const ta = getTableSortValue(a, key);
+    const tb = getTableSortValue(b, key);
     if (ta === null && tb === null) return 0;
     if (ta === null) return 1;
     if (tb === null) return -1;
@@ -1782,6 +1837,32 @@ function formatLocalDate(input?: string | null) {
 
 .empty-state {
   border-style: dashed;
+}
+
+.game-form-body {
+  scrollbar-width: none;
+}
+
+.game-form-body::-webkit-scrollbar {
+  display: none;
+}
+
+.game-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.game-form-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 12px;
+}
+
+@media (max-width: 389px) {
+  .game-form-options {
+    grid-template-columns: 1fr;
+  }
 }
 
 .game-edit-title {
