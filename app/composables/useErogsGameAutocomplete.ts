@@ -1,3 +1,4 @@
+import { onScopeDispose, ref } from 'vue';
 import type {
   ErogsGameAutocompleteItem,
   ErogsGameAutocompleteResponse,
@@ -9,45 +10,39 @@ export function useErogsGameAutocomplete(debounceMs = DEFAULT_DEBOUNCE_MS) {
   const items = ref<ErogsGameAutocompleteItem[]>([]);
   const loading = ref(false);
   let timer: ReturnType<typeof setTimeout> | null = null;
-
-  function clearTimer() {
-    if (!timer) return;
-    clearTimeout(timer);
-    timer = null;
-  }
+  let request: AbortController | null = null;
 
   function reset() {
-    clearTimer();
+    if (timer) clearTimeout(timer);
+    timer = null;
+    request?.abort();
+    request = null;
     items.value = [];
     loading.value = false;
   }
 
   function search(query: string) {
-    clearTimer();
+    reset();
     const q = query.trim();
-
-    if (q.length < 2) {
-      items.value = [];
-      loading.value = false;
-      return;
-    }
+    if (q.length < 2) return;
 
     timer = setTimeout(async () => {
+      request = new AbortController();
+      const { signal } = request;
       loading.value = true;
-      try {
-        const res = await $fetch<ErogsGameAutocompleteResponse>('/api/erogs/games/autocomplete', {
-          query: { q },
-        });
-        items.value = res.data ?? [];
-      } catch {
-        items.value = [];
-      } finally {
-        loading.value = false;
-      }
+      const res = await $fetch<ErogsGameAutocompleteResponse>('/api/erogs/games/autocomplete', {
+        query: { q },
+        signal,
+      }).catch(() => null);
+      // 換關鍵字或清空欄位後，舊請求不可覆蓋新的搜尋狀態。
+      if (signal.aborted) return;
+      items.value = res?.data ?? [];
+      loading.value = false;
+      request = null;
     }, debounceMs);
   }
 
-  onUnmounted(reset);
+  onScopeDispose(reset);
 
   return { items, loading, search, reset };
 }

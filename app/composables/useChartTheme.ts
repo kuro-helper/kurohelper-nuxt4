@@ -52,6 +52,7 @@ export function useChartTheme() {
   return {
     chartColors,
     textColor,
+    surfaceColor,
     tooltipBackgroundColor,
     tooltipBorderColor,
     emphasisShadowColor,
