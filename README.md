@@ -12,6 +12,10 @@ Galgame 資料整理與個人遊玩紀錄助手。提供遊戲資訊查詢、品
 - **圖示庫**: Material Design Icons (`@mdi/font`)
 - **程式碼規範**: ESLint + Prettier
 
+## 資料快取
+
+遊戲詳情、心得、評論與個人排程使用 Nuxt 預設的 `useFetch` 快取管理，讓最後一個使用該資料的元件卸載後能釋放資料。排程 API 另外回傳 `Cache-Control: private, no-store`，避免瀏覽器或代理伺服器重用舊排程。
+
 ---
 
 ## 🚀 快速開始 (Getting Started)

@@ -261,7 +261,7 @@ const {
   refresh,
 } = useFetch<ApiResponse<LocalErogsGame>, FetchErrorLike>(
   () => `/api/kurohelper/game/${encodeURIComponent(idParam.value)}`,
-  { getCachedData: () => undefined, retry: 0 },
+  { retry: 0 },
 );
 
 const notFound = computed(() => (error.value?.statusCode ?? error.value?.status) === 404);
@@ -426,7 +426,7 @@ const externalLinks = computed(() => {
   const links: { label: string; href: string }[] = [
     {
       label: '批評空間',
-      href: `https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=${game.value.id}`,
+      href: `https://erogamescape.org/~ap2/ero/toukei_kaiseki/game.php?game=${game.value.id}`,
     },
   ];
   if (game.value.vndbId?.trim()) {

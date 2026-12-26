@@ -61,6 +61,15 @@
 
           <UserGameBrandChart v-if="!showPrivateGamesLock" :games="userGames" class="mb-6" />
 
+          <ClientOnly v-if="!showPrivateGamesLock && user.id > 0 && user.id === Number(idParam)">
+            <UserGamePlanChart
+              :key="`${user.id}-${authUser?.id ?? 'guest'}`"
+              :user-id="user.id"
+              :can-edit="canEditProfile"
+              class="mb-6"
+            />
+          </ClientOnly>
+
           <v-divider class="mb-6" />
 
           <div class="d-flex flex-wrap ga-2 mb-6">
@@ -119,7 +128,7 @@
                 variant="tonal"
                 class="text-none"
                 prepend-icon="mdi-plus-circle-outline"
-                @click="openGameCreateModal"
+                @click="gameCreateModalOpen = true"
               >
                 建檔
               </v-btn>
@@ -408,67 +417,13 @@
             class="d-flex flex-column ga-3"
             @submit.prevent="onGameCreateSubmit"
           >
-            <v-autocomplete
-              ref="gameCreateAutocompleteRef"
-              v-model="gameCreateSelectedGame"
-              v-model:search="gameAutocompleteSearch"
-              :items="gameAutocompleteItems"
-              :loading="gameAutocompleteLoading"
-              class="game-create-autocomplete"
-              label="遊戲"
-              placeholder="輸入至少 2 個字搜尋"
-              item-title="name"
-              return-object
-              clearable
-              no-filter
+            <Autocomplete
+              v-model="gameCreateForm.game"
+              :disabled="gameCreateSubmitting"
               hide-details="auto"
               hint="輸入遊戲名稱搜尋"
-              no-data-text="找不到符合的遊戲"
               persistent-hint
-              :menu-props="gameAutocompleteMenuProps"
-              @update:menu="onGameAutocompleteMenu"
-              @click:clear="clearGameAutocomplete"
-              @update:search="onGameAutocompleteSearch"
-            >
-              <template #item="{ props: itemProps, item }">
-                <v-list-item v-bind="itemProps" class="game-create-autocomplete-item">
-                  <template #title>
-                    <span class="game-create-autocomplete-item__title">
-                      {{ gameOf(item).name }}
-                    </span>
-                  </template>
-                  <template #subtitle>
-                    <span class="game-create-autocomplete-item__subtitle">
-                      ID：{{ gameOf(item).id }}
-                    </span>
-                  </template>
-                  <template v-if="gameOf(item).category" #append>
-                    <v-chip
-                      size="x-small"
-                      variant="tonal"
-                      :color="erogsGameCategoryChipColor(gameOf(item).category)"
-                      class="flex-shrink-0"
-                    >
-                      {{ gameOf(item).category }}
-                    </v-chip>
-                  </template>
-                </v-list-item>
-              </template>
-              <template #selection="{ item }">
-                <span class="game-create-selection">
-                  <span class="game-create-selection__name">{{ gameOf(item).name }}</span>
-                  <v-chip
-                    v-if="gameOf(item).category"
-                    size="x-small"
-                    variant="tonal"
-                    :color="erogsGameCategoryChipColor(gameOf(item).category)"
-                    class="ms-2 flex-shrink-0"
-                  >
-                    {{ gameOf(item).category }}
-                  </v-chip>
-                </span>
-              </template>
-            </v-autocomplete>
+            />
 
             <div class="game-form-row game-form-options">
               <v-select
@@ -802,8 +757,6 @@
 import { authErrorMessage } from '~/composables/useAuth';
 import { apiErrorUserMessage, logApiError } from '~/utils/apiError';
 import { imageUrlError } from '~/utils/avatarUrl';
-import { erogsGameCategoryChipColor } from '~/utils/erogsGameCategory';
-import { unwrapErogsAutocompleteItem } from '~/utils/erogsGameAutocompleteItem';
 import {
   GAME_COMMENT_LIMIT,
   gameCommentError,
@@ -833,8 +786,6 @@ import type { ErogsGameAutocompleteItem } from '~/types/game-erogs-api';
 import type { GameItem } from '~/types/kurohelper-api';
 
 useSeoMeta({ robots: 'noindex, nofollow, noarchive' });
-
-const gameOf = unwrapErogsAutocompleteItem;
 
 const PLACEHOLDER_IMAGE_URL = 'https://cdn.kurohelper.com/docs/neneGIF.gif';
 
@@ -900,7 +851,7 @@ type EditUserGameForm = Omit<UpdateUserGameBody, 'rating'> & {
 };
 
 type CreateUserGameForm = EditUserGameForm & {
-  gameErogsId: number | null;
+  game: ErogsGameAutocompleteItem | null;
 };
 
 const emptyGameEditForm = (): EditUserGameForm => ({
@@ -914,59 +865,12 @@ const emptyGameEditForm = (): EditUserGameForm => ({
 });
 
 const emptyGameCreateForm = (): CreateUserGameForm => ({
-  gameErogsId: null,
+  game: null,
   ...emptyGameEditForm(),
 });
 
 const gameEditForm = reactive<EditUserGameForm>(emptyGameEditForm());
 const gameCreateForm = reactive<CreateUserGameForm>(emptyGameCreateForm());
-const gameCreateSelectedGame = ref<ErogsGameAutocompleteItem | null>(null);
-const gameAutocompleteSearch = ref('');
-const gameCreateAutocompleteRef = ref<{ $el: HTMLElement } | null>(null);
-const gameAutocompleteMenuWidth = ref<number | undefined>(undefined);
-const {
-  items: gameAutocompleteItems,
-  loading: gameAutocompleteLoading,
-  search: onGameAutocompleteSearch,
-  reset: resetGameAutocomplete,
-} = useErogsGameAutocomplete();
-
-function syncGameAutocompleteMenuWidth() {
-  const root = gameCreateAutocompleteRef.value?.$el;
-  const field = root?.querySelector('.v-field');
-  if (field instanceof HTMLElement && field.offsetWidth > 0) {
-    gameAutocompleteMenuWidth.value = field.offsetWidth;
-  }
-}
-
-function onGameAutocompleteMenu(open: boolean) {
-  if (!open) return;
-  nextTick(() => {
-    syncGameAutocompleteMenuWidth();
-  });
-}
-
-const gameAutocompleteMenuProps = computed(() => {
-  const width = gameAutocompleteMenuWidth.value;
-  return {
-    contentClass: 'v-select__content game-create-autocomplete-menu',
-    ...(width ? { maxWidth: width, minWidth: width, width } : {}),
-  };
-});
-
-function clearGameAutocomplete() {
-  gameCreateSelectedGame.value = null;
-  gameAutocompleteSearch.value = '';
-  resetGameAutocomplete();
-}
-
-watch(gameCreateSelectedGame, (game, prev) => {
-  gameCreateForm.gameErogsId = game?.id ?? null;
-  if (prev && !game) {
-    gameAutocompleteSearch.value = '';
-    resetGameAutocomplete();
-  }
-});
 
 type DateRangeForm = Pick<UpdateUserGameBody, 'startDate' | 'finishedDate'>;
 
@@ -1150,32 +1054,12 @@ function closeGameEditModal() {
   Object.assign(gameEditForm, emptyGameEditForm());
 }
 
-function openGameCreateModal() {
-  Object.assign(gameCreateForm, emptyGameCreateForm());
-  gameCreateSelectedGame.value = null;
-  gameAutocompleteSearch.value = '';
-  gameAutocompleteMenuWidth.value = undefined;
-  resetGameAutocomplete();
-  gameCreateModalOpen.value = true;
-  nextTick(() => {
-    syncGameAutocompleteMenuWidth();
-  });
-}
-
-function closeGameCreateModal() {
-  gameCreateModalOpen.value = false;
-  gameCreateSelectedGame.value = null;
-  gameAutocompleteSearch.value = '';
-  resetGameAutocomplete();
-  Object.assign(gameCreateForm, emptyGameCreateForm());
-}
-
 const onGameCreateSubmit = async () => {
   if (gameCreateError.value) {
     showGameEditSnackbar(gameCreateError.value, 'error');
     return;
   }
-  const selectedGame = gameCreateSelectedGame.value;
+  const selectedGame = gameCreateForm.game;
   if (!selectedGame?.id) {
     showGameEditSnackbar('請選擇遊戲', 'error');
     return;
@@ -1199,7 +1083,7 @@ const onGameCreateSubmit = async () => {
       body,
     });
     await refreshGames();
-    closeGameCreateModal();
+    gameCreateModalOpen.value = false;
     showGameEditSnackbar('遊戲紀錄已建立', 'success');
   } catch (err) {
     logApiError(err);
@@ -1402,12 +1286,7 @@ watch(gameBackupModalOpen, (open) => {
 });
 
 watch(gameCreateModalOpen, (open) => {
-  if (!open) {
-    gameCreateSelectedGame.value = null;
-    gameAutocompleteSearch.value = '';
-    resetGameAutocomplete();
-    Object.assign(gameCreateForm, emptyGameCreateForm());
-  }
+  if (!open) Object.assign(gameCreateForm, emptyGameCreateForm());
 });
 
 const { idParam, authUser, syncAuth, canEditProfile } = useUserProfileAccess();
@@ -1888,32 +1767,6 @@ function formatLocalDate(input?: string | null) {
     0 0 0 4px rgba(var(--v-theme-primary), 0.18),
     0 0 18px 4px rgba(var(--v-theme-primary), 0.35);
 }
-
-.game-create-autocomplete :deep(.v-field__input) {
-  flex-wrap: nowrap;
-  overflow: hidden;
-}
-
-.game-create-autocomplete :deep(.v-autocomplete__selection) {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.game-create-selection {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-
-.game-create-selection__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 </style>
 
 <style>
@@ -1926,33 +1779,5 @@ function formatLocalDate(input?: string | null) {
 .v-theme--light .game-edit-dialog-card.v-card {
   border-color: rgba(var(--v-theme-outline), 0.85);
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18) !important;
-}
-
-.game-create-autocomplete-menu.v-overlay__content {
-  overflow: hidden;
-  box-sizing: border-box;
-}
-
-.game-create-autocomplete-menu .v-virtual-scroll,
-.game-create-autocomplete-menu .v-list {
-  width: 100%;
-  max-width: 100%;
-}
-
-.game-create-autocomplete-menu .v-list-item {
-  max-width: 100%;
-}
-
-.game-create-autocomplete-menu .v-list-item__content {
-  min-width: 0 !important;
-  overflow: hidden;
-}
-
-.game-create-autocomplete-menu .game-create-autocomplete-item__title,
-.game-create-autocomplete-menu .game-create-autocomplete-item__subtitle {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

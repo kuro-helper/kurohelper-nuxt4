@@ -25,30 +25,13 @@
       </v-card-title>
       <v-card-text>
         <form id="article-create-form" class="d-flex flex-column ga-4" @submit.prevent="submit">
-          <v-autocomplete
+          <Autocomplete
             v-model="game"
-            :items="items"
-            :loading="loading"
             :disabled="submitting"
-            label="遊戲"
             placeholder="輸入至少 2 個字搜尋遊戲"
-            item-title="name"
-            item-value="id"
-            return-object
-            clearable
-            no-filter
             hint="每款遊戲只能發布一篇心得"
             persistent-hint
-            no-data-text="請輸入至少 2 個字，或換個關鍵字搜尋"
-            @update:search="search($event ?? '')"
-          >
-            <template #item="{ props, item }">
-              <v-list-item
-                v-bind="props"
-                :subtitle="[`ID ${item.id}`, item.category].filter(Boolean).join(' · ')"
-              />
-            </template>
-          </v-autocomplete>
+          />
           <v-text-field v-model="title" label="標題" hide-details="auto" :disabled="submitting" />
           <div>
             <div class="d-flex align-center justify-space-between mb-2">
@@ -107,7 +90,6 @@ import { createArticleBody } from '~/utils/article';
 
 const emit = defineEmits<{ created: [] }>();
 const { isLoggedIn } = useAuth();
-const { items, loading, search, reset } = useErogsGameAutocomplete();
 const open = ref(false);
 const game = ref<ErogsGameAutocompleteItem | null>(null);
 const title = ref('');
@@ -122,7 +104,6 @@ watch(game, () => {
 });
 
 function resetForm() {
-  reset();
   game.value = null;
   title.value = '';
   content.value = '';

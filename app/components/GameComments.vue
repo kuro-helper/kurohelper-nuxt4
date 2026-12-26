@@ -48,7 +48,6 @@ const { data, status, pending, error, refresh } = useFetch<GameCommentListRespon
   '/api/comment',
   {
     query: computed(() => ({ gameErogsId: props.gameErogsId })),
-    getCachedData: () => undefined,
     retry: 0,
   },
 );
