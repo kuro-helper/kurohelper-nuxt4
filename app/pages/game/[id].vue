@@ -426,7 +426,7 @@ const externalLinks = computed(() => {
   const links: { label: string; href: string }[] = [
     {
       label: '批評空間',
-      href: `https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=${game.value.id}`,
+      href: `https://erogamescape.org/~ap2/ero/toukei_kaiseki/game.php?game=${game.value.id}`,
     },
   ];
   if (game.value.vndbId?.trim()) {

@@ -204,8 +204,7 @@ import type { ApiResponse, FetchErrorLike, FinishedUserGame, UserItem } from '~/
 const { isLoggedIn } = useAuth();
 
 const PLACEHOLDER_IMAGE_URL = 'https://cdn.kurohelper.com/docs/neneGIF.gif';
-const EROGAMESCAPE_GAME_URL =
-  'https://erogamescape.dyndns.org/~ap2/ero/toukei_kaiseki/game.php?game=';
+const EROGAMESCAPE_GAME_URL = 'https://erogamescape.org/~ap2/ero/toukei_kaiseki/game.php?game=';
 
 const emptyFinishedResponse = (): ApiResponse<FinishedUserGame[]> => ({
   message: '',
