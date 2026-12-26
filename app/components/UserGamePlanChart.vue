@@ -325,7 +325,6 @@ const plansUrl = `/api/user/${props.userId}/plans`;
 const { data, status, refresh } = useFetch<ApiResponse<GetUserGamePlansDto>>(plansUrl, {
   key: `user-plans-${props.userId}-${props.canEdit ? 'owner' : 'public'}`,
   server: false,
-  getCachedData: () => undefined,
   retry: 0,
 });
 

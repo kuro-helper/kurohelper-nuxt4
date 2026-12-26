@@ -42,7 +42,6 @@ import { articleDate } from '~/utils/article';
 const props = defineProps<{ gameErogsId: number }>();
 const { data, status, pending, error, refresh } = useFetch<ArticleListResponse>('/api/article', {
   query: computed(() => ({ gameErogsId: props.gameErogsId })),
-  getCachedData: () => undefined,
   retry: 0,
 });
 const articles = computed(() => data.value?.data ?? []);

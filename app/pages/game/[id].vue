@@ -261,7 +261,7 @@ const {
   refresh,
 } = useFetch<ApiResponse<LocalErogsGame>, FetchErrorLike>(
   () => `/api/kurohelper/game/${encodeURIComponent(idParam.value)}`,
-  { getCachedData: () => undefined, retry: 0 },
+  { retry: 0 },
 );
 
 const notFound = computed(() => (error.value?.statusCode ?? error.value?.status) === 404);
