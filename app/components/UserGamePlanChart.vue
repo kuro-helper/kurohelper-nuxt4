@@ -79,7 +79,7 @@
           prepend-icon="mdi-lock"
           :loading="saving"
           :disabled="!canSave"
-          @click="save"
+          @click="requestSave"
         />
         <v-btn
           v-else
@@ -94,10 +94,29 @@
       </div>
     </v-toolbar>
 
+    <v-dialog :model-value="!!pendingSave" max-width="400" @update:model-value="pendingSave = null">
+      <v-card v-if="pendingSave" title="確認儲存並上鎖" color="surface" variant="elevated">
+        <v-card-text>
+          <p class="mb-3">本次將儲存所有月份的變更，共 {{ pendingSave.body.plans.length }} 筆。</p>
+          <div class="d-flex flex-wrap ga-3">
+            <span>新增 {{ pendingSave.counts.create }} 筆</span>
+            <span>更新 {{ pendingSave.counts.update }} 筆</span>
+            <span :class="{ 'text-error': pendingSave.counts.delete }">
+              刪除 {{ pendingSave.counts.delete }} 筆
+            </span>
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="pendingSave = null">返回編輯</v-btn>
+          <v-btn color="primary" variant="flat" @click="save">確認儲存</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
     <LoadErrorState
       v-if="status === 'error'"
-      :message="awaitingReload ? '排程已儲存，但無法載入最新資料' : '無法載入遊戲排程'"
-      :detail="awaitingReload ? '重試只會重新讀取排程。' : undefined"
+      :message="loadErrorMessage"
+      :detail="awaitingReload || checkingSave ? '重試只會重新讀取排程。' : undefined"
       @retry="reloadPlans"
     />
     <v-progress-linear
@@ -110,12 +129,15 @@
       <div v-if="editing" class="mb-4">
         <v-alert v-if="saveError" type="error" density="compact" variant="tonal" class="mb-3">
           {{ saveError }}
+          <v-btn v-if="checkingSave" size="small" variant="text" @click="reloadPlans"
+            >重新核對</v-btn
+          >
         </v-alert>
         <div class="d-flex flex-wrap align-center ga-2">
           <Autocomplete
             v-model="selectedGame"
             class="plan-search"
-            :disabled="saving"
+            :disabled="!canModify"
             label="搜尋遊戲"
             density="compact"
             hide-details
@@ -125,7 +147,7 @@
             color="primary"
             variant="tonal"
             prepend-icon="mdi-plus"
-            :disabled="saving || !selectedGame"
+            :disabled="!canModify || !selectedGame"
             @click="addGame"
           />
         </div>
@@ -156,7 +178,7 @@
             :key="game.id"
             size="small"
             closable
-            :disabled="saving"
+            :disabled="!canModify"
             :color="game.plannedStartDate ? 'primary' : 'warning'"
             :close-label="`移除 ${game.name}`"
             @click:close="removeGame(game.id)"
@@ -198,7 +220,12 @@
         </p>
         <ul v-else class="plan-access">
           <li v-for="row in rows" :key="row.id">
-            <v-btn v-if="editing" :text="row.name" :disabled="saving" @click="openEditor(row.id)" />
+            <v-btn
+              v-if="editing"
+              :text="row.name"
+              :disabled="!canModify"
+              @click="openEditor(row.id)"
+            />
             <template v-else>{{ row.name }}</template>
             {{ row.dates }}
             <span v-if="row.span">共 {{ row.span.totalDays }} 天</span>
@@ -265,16 +292,24 @@ import type { ElementEvent } from 'echarts/core';
 import type { Exposed as ChartInstance } from 'vue-echarts';
 import type { ErogsGameAutocompleteItem } from '~/types/game-erogs-api';
 import type { ApiResponse, FetchErrorLike } from '~/types/user-api';
-import type { GetUserGamePlansDto, UserGamePlanChange } from '~/types/user-game-plan-api';
+import type {
+  ApplyUserGamePlansBody,
+  ApplyUserGamePlansDto,
+  GetUserGamePlansDto,
+  UserGamePlanChange,
+} from '~/types/user-game-plan-api';
 import { useChartTheme } from '~/composables/useChartTheme';
 import { hexToRgba } from '~/utils/chartColor';
 import { formatUserGameDate } from '~/utils/userGameDate';
 import {
   adjustPlanRange,
   buildPlanChanges,
+  countPlanChanges,
   drawPlanRange,
   getPlanMonth,
   getPlanSpan,
+  matchesPlanResults,
+  matchesPlanSnapshot,
   movePlanRow,
   plansForMonth,
   reorderVisiblePlans,
@@ -308,7 +343,7 @@ function selectMonth(index: number) {
 
 type Plan = Omit<UserGamePlanChange, 'mode'> & { name: string };
 const saved = computed<Plan[]>(() =>
-  (data.value?.data.plans ?? []).map((plan) => ({
+  (data.value?.data?.plans ?? []).map((plan) => ({
     ...plan,
     name: plan.gameErogs?.name?.trim() || `Erogs #${plan.gameErogsId}`,
   })),
@@ -318,10 +353,26 @@ const editing = computed(() => props.canEdit && draft.value !== null);
 const saving = ref(false);
 const saveError = ref('');
 const awaitingReload = ref(false);
+const checkingSave = ref(false);
+const pendingSave = shallowRef<{
+  body: ApplyUserGamePlansBody;
+  counts: ReturnType<typeof countPlanChanges>;
+} | null>(null);
+const loadErrorMessage = computed(() => {
+  if (checkingSave.value) return '尚無法確認儲存結果，草稿已保留';
+  return awaitingReload.value ? '排程已儲存，但無法載入最新資料' : '無法載入遊戲排程';
+});
 const canUnlock = computed(
   () => props.canEdit && !editing.value && !awaitingReload.value && status.value === 'success',
 );
-const canModify = computed(() => editing.value && !saving.value);
+const canModify = computed(
+  () =>
+    editing.value &&
+    !saving.value &&
+    !pendingSave.value &&
+    !checkingSave.value &&
+    status.value === 'success',
+);
 const additions = computed(() => draft.value?.filter((plan) => plan.id < 0) ?? []);
 const incompleteCount = computed(
   () => additions.value.filter((plan) => !plan.plannedStartDate || !plan.plannedEndDate).length,
@@ -365,6 +416,8 @@ function removeGame(id: number) {
 function cancel() {
   if (saving.value) return;
   original = [];
+  pendingSave.value = null;
+  checkingSave.value = false;
   saveError.value = '';
   stopDrag();
   editor.value = null;
@@ -374,34 +427,63 @@ function cancel() {
 
 async function reloadPlans() {
   await refresh();
-  if (status.value === 'success') awaitingReload.value = false;
+  if (!scope?.active || status.value !== 'success') return;
+  awaitingReload.value = false;
+  if (!checkingSave.value || !draft.value) return;
+
+  // 斷線可能發生在寫入之後。只重新讀取，核對成功前不允許再送出。
+  const latest = data.value?.data;
+  if (latest?.userId === props.userId && Array.isArray(latest.plans)) {
+    if (matchesPlanSnapshot(draft.value, latest.plans, original)) return cancel();
+    if (matchesPlanSnapshot(original, latest.plans, original)) {
+      checkingSave.value = false;
+      saveError.value = '伺服器資料仍與編輯前相同，草稿已保留。請確認後再儲存。';
+      return;
+    }
+  }
+  saveError.value = '伺服器資料與草稿不一致，已暫停儲存。請重新核對，或取消編輯以查看最新資料。';
 }
 
-async function save() {
+function requestSave() {
   if (!canSave.value || !draft.value) return;
   const body = buildPlanChanges(original, draft.value);
   if (!body.plans.length) return cancel();
+  pendingSave.value = { body, counts: countPlanChanges(body.plans) };
+}
 
+async function save() {
+  if (!pendingSave.value || !editing.value || saving.value) return;
+  const { body } = pendingSave.value;
+  pendingSave.value = null;
   saving.value = true;
   saveError.value = '';
   try {
-    await $fetch(plansUrl, { method: 'POST', body, retry: 0 });
+    const response = await $fetch<ApiResponse<ApplyUserGamePlansDto>>(plansUrl, {
+      method: 'POST',
+      body,
+      retry: 0,
+    });
+    checkingSave.value = !matchesPlanResults(body.plans, response?.data?.results);
   } catch (err) {
     const failure = err as FetchErrorLike;
     const code = failure.status ?? failure.statusCode;
-    saveError.value =
-      code === 401 || code === 403
-        ? '無法儲存，請確認已登入本人的帳號。草稿已保留。'
-        : '無法儲存排程，草稿已保留。請稍後再試。';
-    return;
+    if (code === 401 || code === 403 || code === 400 || code === 404) {
+      saveError.value =
+        code === 401 || code === 403
+          ? '無法儲存，請確認已登入本人的帳號。草稿已保留。'
+          : '無法儲存排程，草稿已保留。請檢查資料後再試。';
+      return;
+    }
+    checkingSave.value = true;
   } finally {
     saving.value = false;
   }
 
-  // 寫入已完成，先清除暫時 ID 並上鎖。後續即使讀取失敗，也只能重試 GET。
   if (!scope?.active) return;
-  awaitingReload.value = true;
-  cancel();
+  if (!checkingSave.value) {
+    awaitingReload.value = true;
+    cancel();
+  }
   await reloadPlans();
 }
 

@@ -1,5 +1,9 @@
 import { addMonths, format, getDaysInMonth, parseISO } from 'date-fns';
-import type { ApplyUserGamePlansBody, UserGamePlanChange } from '../types/user-game-plan-api';
+import type {
+  ApplyUserGamePlansBody,
+  UserGamePlanChange,
+  UserGamePlanChangeResult,
+} from '../types/user-game-plan-api';
 
 type Plan = Omit<UserGamePlanChange, 'mode'>;
 type PlanDates = Pick<Plan, 'plannedStartDate' | 'plannedEndDate'>;
@@ -28,6 +32,47 @@ export function buildPlanChanges(saved: Plan[], draft: Plan[]): ApplyUserGamePla
   }
   for (const plan of remaining.values()) plans.push(toPlanChange('delete', plan));
   return { plans };
+}
+
+export function countPlanChanges(plans: UserGamePlanChange[]) {
+  const counts = { create: 0, update: 0, delete: 0 };
+  for (const plan of plans) counts[plan.mode]++;
+  return counts;
+}
+
+// 後端按送出順序回傳結果，只有新增列會取得新的 ID。
+export function matchesPlanResults(
+  plans: UserGamePlanChange[],
+  results?: UserGamePlanChangeResult[],
+) {
+  if (!Array.isArray(results) || results.length !== plans.length) return false;
+  const ids = new Set<number>();
+  return plans.every(({ mode, id }, index) => {
+    const result = results[index];
+    if (!result || result.mode !== mode || ids.has(result.id)) return false;
+    ids.add(result.id);
+    return mode === 'create' ? Number.isSafeInteger(result.id) && result.id > 0 : result.id === id;
+  });
+}
+
+// 回應遺失時，以正式 ID 比對既有列。新增列還沒有正式 ID，每筆只能配對一次。
+export function matchesPlanSnapshot(expected: Plan[], received: Plan[], original: Plan[]) {
+  if (expected.length !== received.length) return false;
+  const originalIds = new Set(original.map((plan) => plan.id));
+  const byId = new Map(received.map((plan) => [plan.id, plan]));
+  const additions = received.filter((plan) => !originalIds.has(plan.id));
+  return expected.every((plan) => {
+    const matches = (row: Plan) =>
+      row.gameErogsId === plan.gameErogsId && editableFields.every((key) => row[key] === plan[key]);
+    if (plan.id > 0) {
+      const row = byId.get(plan.id);
+      return row && matches(row);
+    }
+    const index = additions.findIndex(matches);
+    if (index === -1) return false;
+    additions.splice(index, 1);
+    return true;
+  });
 }
 
 export function shiftPlanMonth(month: string, offset: number) {
